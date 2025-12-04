@@ -91,7 +91,7 @@ function App() {
       <header className="header">
         <div className="flex items-center gap-3">
           <Activity className="text-accent" size={24} />
-          <h1>Parabolic SAR Visualizer</h1>
+          <h1>Technical Indicators Visualizer</h1>
         </div>
         <div className="text-sm text-secondary">
           Data provided by Bybit

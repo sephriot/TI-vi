@@ -1,73 +1,98 @@
-# React + TypeScript + Vite
+# Technical Indicators Visualizer
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A modern web application for visualizing technical indicators on cryptocurrency candlestick charts. This tool fetches market data from Bybit and calculates indicators like Parabolic SAR, ADX, and ATR in real-time.
 
-Currently, two official plugins are available:
+![Project Screenshot](screenshots/app.png)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## 🚀 Features
 
-## React Compiler
+- **Real-time Data**: Fetches cryptocurrency kline (candlestick) data directly from the Bybit exchange.
+- **Interactive Charts**: Built with [TradingView's Lightweight Charts](https://github.com/tradingview/lightweight-charts) for high-performance, interactive financial charting.
+- **Multiple Indicators**:
+  - **Parabolic SAR**: Visualize trend direction and potential reversals. Fully customizable parameters (Start, Max, Increment).
+  - **ADX (Average Directional Index)**: Measure trend strength. Customizable period.
+  - **ATR (Average True Range)**: Measure market volatility. Customizable period.
+- **Customizable Controls**:
+  - Change trading pairs (Symbols).
+  - Adjust time intervals (e.g., Daily, 4H, 1H).
+  - Toggle visibility of individual indicators.
+  - Fine-tune indicator parameters on the fly.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## 🛠️ Tech Stack
 
-## Expanding the ESLint configuration
+- **Framework**: [React](https://react.dev/) with [TypeScript](https://www.typescriptlang.org/)
+- **Build Tool**: [Vite](https://vitejs.dev/)
+- **Charting**: [lightweight-charts](https://tradingview.github.io/lightweight-charts/)
+- **Icons**: [lucide-react](https://lucide.dev/)
+- **Styling**: CSS Modules / Vanilla CSS
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## 📦 Getting Started
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+### Prerequisites
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+- Node.js (v16 or higher recommended)
+- npm or yarn
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+### Installation
+
+1. Clone the repository:
+   ```bash
+   git clone <repository-url>
+   cd TI-vi
+   ```
+
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
+
+### Running the App
+
+Start the development server:
+
+```bash
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Open your browser and navigate to `http://localhost:5173` (or the URL shown in your terminal).
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+### Building for Production
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+To create a production-ready build:
+
+```bash
+npm run build
 ```
+
+To preview the production build locally:
+
+```bash
+npm run preview
+```
+
+## 📂 Project Structure
+
+```
+src/
+├── components/      # React components
+│   ├── Chart.tsx    # Main chart component using lightweight-charts
+│   └── Controls.tsx # Sidebar controls for settings and toggles
+├── utils/           # Utility functions
+│   ├── bybit.ts     # Data fetching from Bybit API
+│   ├── sar.ts       # Parabolic SAR calculation logic
+│   ├── adx.ts       # ADX calculation logic
+│   └── atr.ts       # ATR calculation logic
+├── App.tsx          # Main application entry point
+└── types.ts         # TypeScript definitions
+```
+
+## 📝 Usage
+
+1. **Select Symbol**: Enter a cryptocurrency pair (e.g., `BTCUSDT`, `ETHUSDT`) in the symbol input.
+2. **Choose Interval**: Select the time frame for the chart candles (e.g., `D` for Daily, `60` for 1 hour).
+3. **Toggle Indicators**: Use the switches to show or hide SAR, ADX, or ATR.
+4. **Adjust Parameters**: Expand the settings for each indicator to tweak their calculation parameters (e.g., changing the ADX period).
+
+## 📄 License
+
+[MIT](LICENSE)
