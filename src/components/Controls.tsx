@@ -181,14 +181,25 @@ export const Controls: React.FC<ControlsProps> = ({
           />
           Show ATR
         </label>
-        <label className="flex items-center gap-2 text-sm text-secondary">
+        <div className="flex items-center justify-between">
+          <label className="text-sm font-medium text-secondary">Show EMA</label>
           <input
             type="checkbox"
             checked={toggles.showEma}
             onChange={(e) => onToggleChange('showEma', e.target.checked)}
+            className="w-4 h-4 rounded border-glass-border bg-black/30 text-accent focus:ring-accent"
           />
-          Show EMA
-        </label>
+        </div>
+
+        <div className="flex items-center justify-between">
+          <label className="text-sm font-medium text-secondary">Show PNL</label>
+          <input
+            type="checkbox"
+            checked={toggles.showPnl}
+            onChange={(e) => onToggleChange('showPnl', e.target.checked)}
+            className="w-4 h-4 rounded border-glass-border bg-black/30 text-accent focus:ring-accent"
+          />
+        </div>
       </div>
 
       <div className="mt-8 p-4 bg-bg-secondary rounded-lg border border-glass-border">

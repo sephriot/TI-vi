@@ -12,21 +12,22 @@ interface BybitKlineResponse {
   };
 }
 
-export const fetchKlines = async (symbol: string, interval: string = 'D', limit: number = 1000): Promise<Kline[]> => {
+export const fetchKlines = async (symbol: string, interval: string = 'D'): Promise<Kline[]> => {
   try {
     const MAX_LIMIT_PER_REQ = 1000;
-    let allKlines: Kline[] = [];
+    const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
+    const cutoffTime = Date.now() - ONE_YEAR_MS;
+
+    const allKlines: Kline[] = [];
     let endTs: number | undefined;
 
-    while (allKlines.length < limit) {
-      const remaining = limit - allKlines.length;
-      const batchLimit = Math.min(remaining, MAX_LIMIT_PER_REQ);
-
+    // Loop until we have data older than the cutoff time
+    while (true) {
       const url = new URL(BYBIT_API_URL);
       url.searchParams.append('category', 'linear');
       url.searchParams.append('symbol', symbol);
       url.searchParams.append('interval', interval);
-      url.searchParams.append('limit', batchLimit.toString());
+      url.searchParams.append('limit', MAX_LIMIT_PER_REQ.toString());
       if (endTs) {
         url.searchParams.append('end', endTs.toString());
       }
@@ -56,22 +57,30 @@ export const fetchKlines = async (symbol: string, interval: string = 'D', limit:
       }));
 
       // Append to our collection. 
-      // Since we fetch backwards in time (using 'end'), later batches are older.
-      // We will sort everything at the very end.
       allKlines.push(...batchKlines);
 
       // Prepare for next batch
-      // The last item in 'list' is the oldest in this batch.
-      // Next batch should end before this oldest item.
       const oldestItem = list[list.length - 1];
       const oldestTs = parseInt(oldestItem[0]);
-      endTs = oldestTs - 1; // Decrease by 1ms to avoid overlap/inclusive boundary
+      endTs = oldestTs - 1; // Decrease by 1ms to avoid overlap
+
+      // Check if we reached past the cutoff time
+      // The oldest item in this batch is 'oldestTs' (ms)
+      if (oldestTs < cutoffTime) {
+        break;
+      }
       
       // Safety break if we aren't getting full batches (end of history)
-      if (list.length < batchLimit) {
+      if (list.length < MAX_LIMIT_PER_REQ) {
         break;
       }
     }
+
+    // Filter out any candles strictly older than the cutoff time if desired,
+    // or keep them. Usually nice to have a bit more context.
+    // Let's filter to be precise to "Last Year" to avoid infinite loading if loop logic was loose.
+    // However, "Last Year" usually implies "at least last year". 
+    // Let's just sort and return all fetched.
 
     // Sort by time ascending (Oldest -> Newest)
     return allKlines.sort((a, b) => a.time - b.time);

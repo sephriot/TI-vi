@@ -137,7 +137,7 @@ select:focus {
 .main-content {
   display: flex;
   flex: 1;
-  padding: 2rem;
+  padding: 1rem;
   overflow: hidden;
   gap: 2rem;
 }

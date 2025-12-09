@@ -38,6 +38,7 @@ export interface IndicatorToggles {
   showAdx: boolean;
   showAtr: boolean;
   showEma: boolean;
+  showPnl: boolean;
 }
 
 export interface EMAParams {
@@ -47,4 +48,30 @@ export interface EMAParams {
 export interface EMAData {
   time: number;
   value: number;
+}
+
+export interface PNLData {
+  time: number;
+  value: number;
+}
+
+export interface Trade {
+  entryTime: number;
+  exitTime: number;
+  entryPrice: number;
+  exitPrice: number;
+  type: 'LONG' | 'SHORT';
+  pnl: number;
+  pnlPercent: number;
+}
+
+export interface StrategyStats {
+  trades: Trade[];
+  pnlHistory: PNLData[];
+  totalPnl: number;
+  totalPnlPercent: number;
+  winRate: number;
+  totalTrades: number;
+  winningTrades: number;
+  losingTrades: number;
 }

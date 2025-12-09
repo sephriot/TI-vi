@@ -6,8 +6,11 @@ import { calculateSAR } from './utils/sar';
 import { calculateADX } from './utils/adx';
 import { calculateATR } from './utils/atr';
 import { calculateEMA } from './utils/ema';
+import { calculateStrategyPNL } from './utils/pnl';
+import { StrategyPanel } from './components/StrategyPanel';
 import type { Kline, SARParams, ADXParams, ATRParams, EMAParams, IndicatorToggles } from './types';
 import { Activity } from 'lucide-react';
+import './App.css';
 
 function App() {
   const [symbol, setSymbol] = useState('BTCUSDT');
@@ -33,13 +36,14 @@ function App() {
     showAdx: true,
     showAtr: true,
     showEma: true,
+    showPnl: true,
   });
 
   useEffect(() => {
     const loadData = async () => {
       setLoading(true);
       try {
-        const data = await fetchKlines(symbol, interval, 10000);
+        const data = await fetchKlines(symbol, interval);
         setKlines(data);
       } catch (error) {
         console.error('Failed to fetch data:', error);
@@ -55,61 +59,53 @@ function App() {
     return calculateSAR(klines, sarParams);
   }, [klines, sarParams]);
 
+  const strategyStats = useMemo(() => {
+    return calculateStrategyPNL(klines, sarData);
+  }, [klines, sarData]);
+
   const adxData = useMemo(() => {
+    if (!toggles.showAdx) return [];
     return calculateADX(klines, adxParams.period);
-  }, [klines, adxParams]);
+  }, [klines, adxParams, toggles.showAdx]);
 
   const atrData = useMemo(() => {
+    if (!toggles.showAtr) return [];
     return calculateATR(klines, atrParams.period);
-  }, [klines, atrParams]);
+  }, [klines, atrParams, toggles.showAtr]);
 
   const emaData = useMemo(() => {
+    if (!toggles.showEma) return [];
     return calculateEMA(klines, emaParams.period);
-  }, [klines, emaParams]);
+  }, [klines, emaParams, toggles.showEma]);
 
   const handleSarParamChange = (key: keyof SARParams, value: number) => {
-    setSarParams(prev => ({
-      ...prev,
-      [key]: value
-    }));
+    setSarParams(prev => ({ ...prev, [key]: value }));
   };
 
   const handleAdxParamChange = (key: keyof ADXParams, value: number) => {
-    setAdxParams(prev => ({
-      ...prev,
-      [key]: value
-    }));
+    setAdxParams(prev => ({ ...prev, [key]: value }));
   };
 
   const handleAtrParamChange = (key: keyof ATRParams, value: number) => {
-    setAtrParams(prev => ({
-      ...prev,
-      [key]: value
-    }));
+    setAtrParams(prev => ({ ...prev, [key]: value }));
   };
 
   const handleEmaParamChange = (key: keyof EMAParams, value: number) => {
-    setEmaParams(prev => ({
-      ...prev,
-      [key]: value
-    }));
+    setEmaParams(prev => ({ ...prev, [key]: value }));
   };
 
   const handleToggleChange = (key: keyof IndicatorToggles, value: boolean) => {
-    setToggles(prev => ({
-      ...prev,
-      [key]: value,
-    }));
+    setToggles(prev => ({ ...prev, [key]: value }));
   };
 
   return (
     <div className="app-container">
       <header className="header">
-        <div className="flex items-center gap-3">
-          <Activity className="text-accent" size={24} />
+        <div className="flex items-center gap-2">
+          <Activity className="text-accent w-6 h-6" />
           <h1>Technical Indicators Visualizer</h1>
         </div>
-        <div className="text-sm text-secondary">
+        <div className="text-xs text-secondary">
           Data provided by Bybit
         </div>
       </header>
@@ -144,9 +140,12 @@ function App() {
             adxData={adxData}
             atrData={atrData}
             emaData={emaData}
+            pnlData={strategyStats.pnlHistory}
             toggles={toggles}
           />
         </div>
+
+        <StrategyPanel stats={strategyStats} />
       </main>
     </div>
   );

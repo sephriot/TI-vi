@@ -1,8 +1,7 @@
-import { useEffect, useRef } from 'react';
-import type { FC } from 'react';
-import { createChart, ColorType, LineSeries, CandlestickSeries } from 'lightweight-charts';
+import React, { useEffect, useRef } from 'react';
+import { createChart, ColorType, CandlestickSeries, LineSeries, AreaSeries } from 'lightweight-charts';
 import type { IChartApi, ISeriesApi, UTCTimestamp } from 'lightweight-charts';
-import type { Kline, ADXData, ATRData, EMAData, IndicatorToggles } from '../types';
+import type { Kline, ADXData, ATRData, EMAData, PNLData, IndicatorToggles } from '../types';
 import type { SARResult } from '../utils/sar';
 
 interface ChartProps {
@@ -11,19 +10,29 @@ interface ChartProps {
   adxData: ADXData[];
   atrData: ATRData[];
   emaData: EMAData[];
+  pnlData?: PNLData[];
   toggles: IndicatorToggles;
 }
 
-export const Chart: FC<ChartProps> = ({ klines, sarData, adxData, atrData, emaData, toggles }) => {
+export const Chart: React.FC<ChartProps> = ({ 
+  klines, 
+  sarData, 
+  adxData, 
+  atrData, 
+  emaData,
+  pnlData,
+  toggles 
+}) => {
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
-  const candlestickSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
-  const sarSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
-  const adxSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
-  const pdiSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
-  const mdiSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
-  const atrSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
-  const emaSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
+  const candleSeriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
+  const sarSeriesRef = useRef<ISeriesApi<"Line"> | null>(null);
+  // SAR markers are added to candleSeriesRef, so no separate series needed.
+  
+  const adxSeriesRef = useRef<ISeriesApi<"Line"> | null>(null);
+  const atrSeriesRef = useRef<ISeriesApi<"Line"> | null>(null);
+  const emaSeriesRef = useRef<ISeriesApi<"Line"> | null>(null);
+  const pnlSeriesRef = useRef<ISeriesApi<"Area"> | null>(null);
 
   useEffect(() => {
     if (!chartContainerRef.current) return;
@@ -40,13 +49,24 @@ export const Chart: FC<ChartProps> = ({ klines, sarData, adxData, atrData, emaDa
       width: chartContainerRef.current.clientWidth,
       height: chartContainerRef.current.clientHeight,
       timeScale: {
-        borderColor: 'rgba(255, 255, 255, 0.1)',
-      },
-      rightPriceScale: {
-        borderColor: 'rgba(255, 255, 255, 0.1)',
+        timeVisible: true,
+        secondsVisible: false,
       },
     });
 
+    chartRef.current = chart;
+
+    // Main Candlestick Series
+    const candleSeries = chart.addSeries(CandlestickSeries, {
+      upColor: '#22c55e',
+      downColor: '#ef4444',
+      borderVisible: false,
+      wickUpColor: '#22c55e',
+      wickDownColor: '#ef4444',
+    });
+    candleSeriesRef.current = candleSeries;
+
+    // SAR Series
     const sarSeries = chart.addSeries(LineSeries, {
       color: '#38bdf8',
       lineWidth: 2,
@@ -56,113 +76,74 @@ export const Chart: FC<ChartProps> = ({ klines, sarData, adxData, atrData, emaDa
       pointMarkersVisible: true,
       pointMarkersRadius: 3,
     });
-    
-    const candlestickSeries = chart.addSeries(CandlestickSeries, {
-      upColor: '#22c55e',
-      downColor: '#ef4444',
-      borderVisible: false,
-      wickUpColor: '#22c55e',
-      wickDownColor: '#ef4444',
-    });
+    sarSeriesRef.current = sarSeries;
 
+    // EMA Series
     const emaSeries = chart.addSeries(LineSeries, {
-      color: '#c084fc',
+      color: '#a855f7', // Purple
       lineWidth: 2,
     });
-
-    // Initial data population
-    if (klines.length > 0) {
-      const data = klines.map(k => ({
-        time: k.time as UTCTimestamp,
-        open: k.open,
-        high: k.high,
-        low: k.low,
-        close: k.close,
-      }));
-      candlestickSeries.setData(data);
-    }
-
-    if (sarData.length > 0) {
-      const data = sarData.map(item => ({
-        time: item.time as UTCTimestamp,
-        value: item.value,
-      }));
-      sarSeries.setData(toggles.showSar ? data : []);
-      sarSeries.applyOptions({ visible: toggles.showSar });
-    }
-
-    if (emaData.length > 0) {
-      const data = emaData.map(item => ({
-        time: item.time as UTCTimestamp,
-        value: item.value,
-      }));
-      emaSeries.setData(toggles.showEma ? data : []);
-      emaSeries.applyOptions({ visible: toggles.showEma });
-    }
-    
-    let adxSeries: ISeriesApi<'Line'> | null = null;
-    let pdiSeries: ISeriesApi<'Line'> | null = null;
-    let mdiSeries: ISeriesApi<'Line'> | null = null;
-
-    if (toggles.showAdx) {
-      const adxPane = chart.addPane();
-      adxPane.setHeight(140);
-
-      adxSeries = adxPane.addSeries(LineSeries, {
-        color: '#38bdf8',
-        lineWidth: 2,
-      });
-
-      pdiSeries = adxPane.addSeries(LineSeries, {
-        color: '#22c55e',
-        lineWidth: 1,
-      });
-
-      mdiSeries = adxPane.addSeries(LineSeries, {
-        color: '#ef4444',
-        lineWidth: 1,
-      });
-
-      if (adxData.length > 0) {
-        const adxLine = adxData.map(d => ({ time: d.time as UTCTimestamp, value: d.adx }));
-        const pdiLine = adxData.map(d => ({ time: d.time as UTCTimestamp, value: d.pdi }));
-        const mdiLine = adxData.map(d => ({ time: d.time as UTCTimestamp, value: d.mdi }));
-        
-        adxSeries.setData(adxLine);
-        pdiSeries.setData(pdiLine);
-        mdiSeries.setData(mdiLine);
-      }
-    }
-
-    let atrSeries: ISeriesApi<'Line'> | null = null;
-
-    if (toggles.showAtr) {
-      const atrPane = chart.addPane();
-      atrPane.setHeight(120);
-
-      atrSeries = atrPane.addSeries(LineSeries, {
-        color: '#fbbf24',
-        lineWidth: 2,
-      });
-
-      if (atrData.length > 0) {
-        const data = atrData.map(d => ({ time: d.time as UTCTimestamp, value: d.atr }));
-        atrSeries.setData(data);
-      }
-    }
-
-    chartRef.current = chart;
-    candlestickSeriesRef.current = candlestickSeries;
-    sarSeriesRef.current = sarSeries;
-    adxSeriesRef.current = adxSeries;
-    pdiSeriesRef.current = pdiSeries;
-    mdiSeriesRef.current = mdiSeries;
-    atrSeriesRef.current = atrSeries;
     emaSeriesRef.current = emaSeries;
+
+    // ADX Series (Pane 1)
+    const adxSeries = chart.addSeries(LineSeries, {
+      color: '#38bdf8',
+      lineWidth: 2,
+      priceScaleId: 'adx',
+    });
+    adxSeriesRef.current = adxSeries;
+    
+    // ATR Series (Pane 2)
+    const atrSeries = chart.addSeries(LineSeries, {
+      color: '#fbbf24',
+      lineWidth: 2,
+      priceScaleId: 'atr',
+    });
+    atrSeriesRef.current = atrSeries;
+
+    // PNL Series (Pane 3)
+    const pnlSeries = chart.addSeries(AreaSeries, {
+      lineColor: '#22c55e',
+      topColor: 'rgba(34, 197, 94, 0.3)',
+      bottomColor: 'rgba(34, 197, 94, 0.05)',
+      lineWidth: 2,
+      priceScaleId: 'pnl',
+    });
+    pnlSeriesRef.current = pnlSeries;
+
+    // Configuring Panes
+    chart.priceScale('adx').applyOptions({
+      scaleMargins: {
+        top: 0.8,
+        bottom: 0,
+      },
+    });
+
+    chart.priceScale('atr').applyOptions({
+      scaleMargins: {
+        top: 0.8,
+        bottom: 0,
+      },
+    });
+
+    chart.priceScale('pnl').applyOptions({
+       scaleMargins: {
+        top: 0.8, 
+        bottom: 0,
+      },
+    });
+    
+    // Default Price Scale (Main Chart)
+    chart.priceScale('right').applyOptions({
+      scaleMargins: {
+        top: 0.1,
+        bottom: 0.3, // Make room for indicators
+      },
+    });
 
     const handleResize = () => {
       if (chartContainerRef.current) {
-        chart.applyOptions({ width: chartContainerRef.current.clientWidth, height: chartContainerRef.current.clientHeight });
+        chart.applyOptions({ width: chartContainerRef.current.clientWidth });
       }
     };
 
@@ -172,68 +153,141 @@ export const Chart: FC<ChartProps> = ({ klines, sarData, adxData, atrData, emaDa
       window.removeEventListener('resize', handleResize);
       chart.remove();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [toggles.showAdx, toggles.showAtr]);
+  }, []);
 
+  // Update Data
   useEffect(() => {
-    if (candlestickSeriesRef.current && klines.length > 0) {
-      const data = klines.map(k => ({
-        time: k.time as UTCTimestamp,
-        open: k.open,
-        high: k.high,
-        low: k.low,
-        close: k.close,
-      }));
-      candlestickSeriesRef.current.setData(data);
-    }
-  }, [klines]);
+    if (!candleSeriesRef.current || !adxSeriesRef.current || !atrSeriesRef.current || !emaSeriesRef.current || !pnlSeriesRef.current || !chartRef.current) return;
 
-  useEffect(() => {
-    if (sarSeriesRef.current && sarData.length > 0) {
-      sarSeriesRef.current.applyOptions({ visible: toggles.showSar });
-      const data = sarData.map(item => ({
-        time: item.time as UTCTimestamp,
-        value: item.value,
-      }));
-      sarSeriesRef.current.setData(toggles.showSar ? data : []);
-    }
-  }, [sarData, toggles.showSar]);
+    // Update Candles
+    const candleData = klines.map(k => ({
+      time: k.time / 1000 as UTCTimestamp,
+      open: k.open,
+      high: k.high,
+      low: k.low,
+      close: k.close,
+    }));
+    candleSeriesRef.current.setData(candleData);
 
-  useEffect(() => {
-    if (emaSeriesRef.current && emaData.length > 0) {
-      emaSeriesRef.current.applyOptions({ visible: toggles.showEma });
-      const data = emaData.map(item => ({
-        time: item.time as UTCTimestamp,
-        value: item.value,
+    // Update SAR
+    if (toggles.showSar && sarSeriesRef.current) {
+      const sarLineData = sarData.map(s => ({
+        time: s.time / 1000 as UTCTimestamp,
+        value: s.value,
       }));
-      emaSeriesRef.current.setData(toggles.showEma ? data : []);
+      sarSeriesRef.current.setData(sarLineData);
+    } else if (sarSeriesRef.current) {
+      sarSeriesRef.current.setData([]);
     }
-  }, [emaData, toggles.showEma]);
-  
-  useEffect(() => {
-    if (adxSeriesRef.current && pdiSeriesRef.current && mdiSeriesRef.current && adxData.length > 0) {
-      const visible = toggles.showAdx;
-      adxSeriesRef.current.applyOptions({ visible });
-      pdiSeriesRef.current.applyOptions({ visible });
-      mdiSeriesRef.current.applyOptions({ visible });
-      const adxLine = adxData.map(d => ({ time: d.time as UTCTimestamp, value: d.adx }));
-      const pdiLine = adxData.map(d => ({ time: d.time as UTCTimestamp, value: d.pdi }));
-      const mdiLine = adxData.map(d => ({ time: d.time as UTCTimestamp, value: d.mdi }));
+
+    // Update EMA
+    if (toggles.showEma && emaData.length > 0) {
+      const lineData = emaData.map(d => ({
+        time: d.time / 1000 as UTCTimestamp,
+        value: d.value,
+      }));
+      emaSeriesRef.current.setData(lineData);
+    } else {
+      emaSeriesRef.current.setData([]);
+    }
+
+    // Update ADX
+    if (toggles.showAdx && adxData.length > 0) {
+      const lineData = adxData.map(d => ({
+        time: d.time / 1000 as UTCTimestamp,
+        value: d.adx, // Using ADX value
+      }));
+      adxSeriesRef.current.setData(lineData);
+      chartRef.current.priceScale('adx').applyOptions({
+        visible: true,
+        scaleMargins: {
+          top: 0.75,
+          bottom: 0.05,
+        }
+      });
+    } else {
+      adxSeriesRef.current.setData([]);
+      chartRef.current.priceScale('adx').applyOptions({ visible: false });
+    }
+
+    // Update ATR
+    if (toggles.showAtr && atrData.length > 0) {
+      const lineData = atrData.map(d => ({
+        time: d.time / 1000 as UTCTimestamp,
+        value: d.atr,
+      }));
+      atrSeriesRef.current.setData(lineData);
       
-      adxSeriesRef.current.setData(visible ? adxLine : []);
-      pdiSeriesRef.current.setData(visible ? pdiLine : []);
-      mdiSeriesRef.current.setData(visible ? mdiLine : []);
-    }
-  }, [adxData, toggles.showAdx]);
+      const adxVisible = toggles.showAdx && adxData.length > 0;
+      
+      chartRef.current.priceScale('atr').applyOptions({
+        visible: true,
+        scaleMargins: {
+          top: adxVisible ? 0.85 : 0.75, 
+          bottom: 0, 
+        }
+      });
+      
+      if (adxVisible) {
+          chartRef.current.priceScale('adx').applyOptions({ scaleMargins: { top: 0.7, bottom: 0.15 } });
+          chartRef.current.priceScale('atr').applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
+      } else {
+          chartRef.current.priceScale('atr').applyOptions({ scaleMargins: { top: 0.75, bottom: 0 } });
+      }
 
-  useEffect(() => {
-    if (atrSeriesRef.current && atrData.length > 0) {
-      const visible = toggles.showAtr;
-      atrSeriesRef.current.applyOptions({ visible });
-      const data = atrData.map(d => ({ time: d.time as UTCTimestamp, value: d.atr }));
-      atrSeriesRef.current.setData(visible ? data : []);
+    } else {
+      atrSeriesRef.current.setData([]);
+      chartRef.current.priceScale('atr').applyOptions({ visible: false });
     }
-  }, [atrData, toggles.showAtr]);
+
+    // Update PNL
+    if (toggles.showPnl && pnlData && pnlData.length > 0) {
+        const areaData = pnlData.map(d => ({
+            time: d.time / 1000 as UTCTimestamp,
+            value: d.value
+        }));
+        pnlSeriesRef.current.setData(areaData);
+        
+        const adxVisible = toggles.showAdx && adxData.length > 0;
+        const atrVisible = toggles.showAtr && atrData.length > 0;
+        
+        // Simple stacking logic:
+        // Top 70% is Main Chart
+        // Bottom 30% is for 1-3 indicators.
+        // If 1 indicator: Top 0.75, Bottom 0
+        // If 2 indicators: Top 0.7, Bottom 0.15; Top 0.85, Bottom 0
+        // If 3 indicators: Top 0.7, Bottom 0.2; Top 0.8, Bottom 0.1; Top 0.9, Bottom 0
+        
+        let paneHeight = 0.25; 
+        let startTop = 0.75;
+
+        // If many indicators, squash them a bit
+        const count = (adxVisible ? 1 : 0) + (atrVisible ? 1 : 0) + 1; // +1 for PNL
+        if (count == 2) { paneHeight = 0.15; startTop = 0.7; }
+        if (count == 3) { paneHeight = 0.10; startTop = 0.7; }
+
+        let currentTop = startTop;
+
+        if (adxVisible) {
+             chartRef.current.priceScale('adx').applyOptions({ scaleMargins: { top: currentTop, bottom: 1 - (currentTop + paneHeight) } });
+             currentTop += paneHeight;
+        }
+        if (atrVisible) {
+             chartRef.current.priceScale('atr').applyOptions({ scaleMargins: { top: currentTop, bottom: 1 - (currentTop + paneHeight) } });
+             currentTop += paneHeight;
+        }
+        
+        chartRef.current.priceScale('pnl').applyOptions({ 
+            visible: true,
+            scaleMargins: { top: currentTop, bottom: 0 }
+        });
+        
+    } else {
+        pnlSeriesRef.current.setData([]);
+        chartRef.current.priceScale('pnl').applyOptions({ visible: false });
+    }
+
+  }, [klines, sarData, adxData, atrData, emaData, pnlData, toggles]);
 
   return <div ref={chartContainerRef} className="chart-container" />;
 };
