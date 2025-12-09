@@ -5,7 +5,8 @@ import { fetchKlines } from './utils/bybit';
 import { calculateSAR } from './utils/sar';
 import { calculateADX } from './utils/adx';
 import { calculateATR } from './utils/atr';
-import type { Kline, SARParams, ADXParams, ATRParams, IndicatorToggles } from './types';
+import { calculateEMA } from './utils/ema';
+import type { Kline, SARParams, ADXParams, ATRParams, EMAParams, IndicatorToggles } from './types';
 import { Activity } from 'lucide-react';
 
 function App() {
@@ -24,17 +25,21 @@ function App() {
   const [atrParams, setAtrParams] = useState<ATRParams>({
     period: 14,
   });
+  const [emaParams, setEmaParams] = useState<EMAParams>({
+    period: 20,
+  });
   const [toggles, setToggles] = useState<IndicatorToggles>({
     showSar: true,
     showAdx: true,
     showAtr: true,
+    showEma: true,
   });
 
   useEffect(() => {
     const loadData = async () => {
       setLoading(true);
       try {
-        const data = await fetchKlines(symbol, interval);
+        const data = await fetchKlines(symbol, interval, 10000);
         setKlines(data);
       } catch (error) {
         console.error('Failed to fetch data:', error);
@@ -58,6 +63,10 @@ function App() {
     return calculateATR(klines, atrParams.period);
   }, [klines, atrParams]);
 
+  const emaData = useMemo(() => {
+    return calculateEMA(klines, emaParams.period);
+  }, [klines, emaParams]);
+
   const handleSarParamChange = (key: keyof SARParams, value: number) => {
     setSarParams(prev => ({
       ...prev,
@@ -74,6 +83,13 @@ function App() {
 
   const handleAtrParamChange = (key: keyof ATRParams, value: number) => {
     setAtrParams(prev => ({
+      ...prev,
+      [key]: value
+    }));
+  };
+
+  const handleEmaParamChange = (key: keyof EMAParams, value: number) => {
+    setEmaParams(prev => ({
       ...prev,
       [key]: value
     }));
@@ -110,6 +126,8 @@ function App() {
           onAdxParamChange={handleAdxParamChange}
           atrParams={atrParams}
           onAtrParamChange={handleAtrParamChange}
+          emaParams={emaParams}
+          onEmaParamChange={handleEmaParamChange}
           toggles={toggles}
           onToggleChange={handleToggleChange}
         />
@@ -125,6 +143,7 @@ function App() {
             sarData={sarData}
             adxData={adxData}
             atrData={atrData}
+            emaData={emaData}
             toggles={toggles}
           />
         </div>

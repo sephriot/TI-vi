@@ -37,4 +37,14 @@ export interface IndicatorToggles {
   showSar: boolean;
   showAdx: boolean;
   showAtr: boolean;
+  showEma: boolean;
+}
+
+export interface EMAParams {
+  period: number;
+}
+
+export interface EMAData {
+  time: number;
+  value: number;
 }

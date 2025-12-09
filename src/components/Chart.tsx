@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { FC } from 'react';
 import { createChart, ColorType, LineSeries, CandlestickSeries } from 'lightweight-charts';
 import type { IChartApi, ISeriesApi, UTCTimestamp } from 'lightweight-charts';
-import type { Kline, ADXData, ATRData, IndicatorToggles } from '../types';
+import type { Kline, ADXData, ATRData, EMAData, IndicatorToggles } from '../types';
 import type { SARResult } from '../utils/sar';
 
 interface ChartProps {
@@ -10,10 +10,11 @@ interface ChartProps {
   sarData: SARResult[];
   adxData: ADXData[];
   atrData: ATRData[];
+  emaData: EMAData[];
   toggles: IndicatorToggles;
 }
 
-export const Chart: FC<ChartProps> = ({ klines, sarData, adxData, atrData, toggles }) => {
+export const Chart: FC<ChartProps> = ({ klines, sarData, adxData, atrData, emaData, toggles }) => {
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candlestickSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
@@ -22,6 +23,7 @@ export const Chart: FC<ChartProps> = ({ klines, sarData, adxData, atrData, toggl
   const pdiSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
   const mdiSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
   const atrSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
+  const emaSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
 
   useEffect(() => {
     if (!chartContainerRef.current) return;
@@ -63,6 +65,11 @@ export const Chart: FC<ChartProps> = ({ klines, sarData, adxData, atrData, toggl
       wickDownColor: '#ef4444',
     });
 
+    const emaSeries = chart.addSeries(LineSeries, {
+      color: '#c084fc',
+      lineWidth: 2,
+    });
+
     // Initial data population
     if (klines.length > 0) {
       const data = klines.map(k => ({
@@ -82,6 +89,15 @@ export const Chart: FC<ChartProps> = ({ klines, sarData, adxData, atrData, toggl
       }));
       sarSeries.setData(toggles.showSar ? data : []);
       sarSeries.applyOptions({ visible: toggles.showSar });
+    }
+
+    if (emaData.length > 0) {
+      const data = emaData.map(item => ({
+        time: item.time as UTCTimestamp,
+        value: item.value,
+      }));
+      emaSeries.setData(toggles.showEma ? data : []);
+      emaSeries.applyOptions({ visible: toggles.showEma });
     }
     
     let adxSeries: ISeriesApi<'Line'> | null = null;
@@ -142,6 +158,7 @@ export const Chart: FC<ChartProps> = ({ klines, sarData, adxData, atrData, toggl
     pdiSeriesRef.current = pdiSeries;
     mdiSeriesRef.current = mdiSeries;
     atrSeriesRef.current = atrSeries;
+    emaSeriesRef.current = emaSeries;
 
     const handleResize = () => {
       if (chartContainerRef.current) {
@@ -181,6 +198,17 @@ export const Chart: FC<ChartProps> = ({ klines, sarData, adxData, atrData, toggl
       sarSeriesRef.current.setData(toggles.showSar ? data : []);
     }
   }, [sarData, toggles.showSar]);
+
+  useEffect(() => {
+    if (emaSeriesRef.current && emaData.length > 0) {
+      emaSeriesRef.current.applyOptions({ visible: toggles.showEma });
+      const data = emaData.map(item => ({
+        time: item.time as UTCTimestamp,
+        value: item.value,
+      }));
+      emaSeriesRef.current.setData(toggles.showEma ? data : []);
+    }
+  }, [emaData, toggles.showEma]);
   
   useEffect(() => {
     if (adxSeriesRef.current && pdiSeriesRef.current && mdiSeriesRef.current && adxData.length > 0) {

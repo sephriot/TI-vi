@@ -1,5 +1,5 @@
 import React from 'react';
-import type { SARParams, ADXParams, ATRParams, IndicatorToggles } from '../types';
+import type { SARParams, ADXParams, ATRParams, EMAParams, IndicatorToggles } from '../types';
 
 interface ControlsProps {
   symbol: string;
@@ -12,6 +12,8 @@ interface ControlsProps {
   onAdxParamChange: (key: keyof ADXParams, value: number) => void;
   atrParams: ATRParams;
   onAtrParamChange: (key: keyof ATRParams, value: number) => void;
+  emaParams: EMAParams;
+  onEmaParamChange: (key: keyof EMAParams, value: number) => void;
   toggles: IndicatorToggles;
   onToggleChange: (key: keyof IndicatorToggles, value: boolean) => void;
 }
@@ -37,6 +39,8 @@ export const Controls: React.FC<ControlsProps> = ({
   onAdxParamChange,
   atrParams,
   onAtrParamChange,
+  emaParams,
+  onEmaParamChange,
   toggles,
   onToggleChange
 }) => {
@@ -137,6 +141,21 @@ export const Controls: React.FC<ControlsProps> = ({
         />
       </div>
 
+      <div className="slider-container">
+        <div className="flex-between mb-2">
+          <label className="control-label mb-0">EMA Period</label>
+          <span className="text-accent font-mono text-sm">{emaParams.period}</span>
+        </div>
+        <input
+          type="range"
+          min="2"
+          max="800"
+          step="1"
+          value={emaParams.period}
+          onChange={(e) => onEmaParamChange('period', parseInt(e.target.value))}
+        />
+      </div>
+
       <div className="mt-6 grid grid-cols-1 gap-2">
         <label className="flex items-center gap-2 text-sm text-secondary">
           <input
@@ -162,6 +181,14 @@ export const Controls: React.FC<ControlsProps> = ({
           />
           Show ATR
         </label>
+        <label className="flex items-center gap-2 text-sm text-secondary">
+          <input
+            type="checkbox"
+            checked={toggles.showEma}
+            onChange={(e) => onToggleChange('showEma', e.target.checked)}
+          />
+          Show EMA
+        </label>
       </div>
 
       <div className="mt-8 p-4 bg-bg-secondary rounded-lg border border-glass-border">
@@ -179,6 +206,14 @@ export const Controls: React.FC<ControlsProps> = ({
           The Average Directional Index (ADX) measures trend strength. 
           ADX values over 25 indicate a strong trend.
           It's non-directional, meaning it doesn't tell you if the trend is up or down.
+        </p>
+      </div>
+
+      <div className="mt-4 p-4 bg-bg-secondary rounded-lg border border-glass-border">
+        <h3 className="text-sm font-semibold text-secondary mb-2">About EMA</h3>
+        <p className="text-xs text-secondary leading-relaxed">
+          The Exponential Moving Average (EMA) places a greater weight and significance on the most recent data points.
+          It reacts more significantly to recent price changes than a simple moving average (SMA).
         </p>
       </div>
     </div>
