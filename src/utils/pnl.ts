@@ -2,6 +2,18 @@ import type { Kline } from '../types';
 import type { SARResult } from './sar';
 import type { StrategyStats, Trade } from '../types';
 
+type OpenTrade = {
+  entryTime: number;
+  entryPrice: number;
+  type: 'LONG' | 'SHORT';
+  size: number; // fixed quantity sized off initial balance (no compounding)
+};
+
+const calculatePnl = (price: number, trade: OpenTrade): number => {
+  const direction = trade.type === 'LONG' ? 1 : -1;
+  return (price - trade.entryPrice) * trade.size * direction;
+};
+
 export const calculateStrategyPNL = (
   klines: Kline[],
   sarData: SARResult[],
@@ -10,17 +22,52 @@ export const calculateStrategyPNL = (
   const trades: Trade[] = [];
   const pnlHistory: { time: number; value: number }[] = [];
   
-  let currentBalance = initialBalance;
-  let currentTrade: Partial<Trade> | null = null;
+  let equity = initialBalance; // realized equity (closed trades only)
+  let currentTrade: OpenTrade | null = null;
   let wins = 0;
   let losses = 0;
+  const baseNotional = initialBalance; // do not reinvest profits; size stays constant
 
   // Align klines and sarData by time
   const klineMap = new Map(klines.map(k => [k.time, k]));
   
-  // Initialize PNL history with initial balance for the first available time
-  // But strictly, we should start tracking from where we start simulating.
-  // Let's iterate parallel to SAR.
+  const openTrade = (price: number, time: number, isLong: boolean) => {
+    if (price <= 0) return;
+    const positionSize = baseNotional / price; // fixed sizing from initial balance only
+    currentTrade = {
+      entryTime: time,
+      entryPrice: price,
+      type: isLong ? 'LONG' : 'SHORT',
+      size: positionSize,
+    };
+  };
+
+  const closeTrade = (price: number, time: number) => {
+    if (!currentTrade) return;
+
+    const pnl = calculatePnl(price, currentTrade);
+    const notional = currentTrade.entryPrice * currentTrade.size;
+    const pnlPercent = notional !== 0 ? (pnl / notional) * 100 : 0;
+
+    trades.push({
+      entryTime: currentTrade.entryTime,
+      exitTime: time,
+      entryPrice: currentTrade.entryPrice,
+      exitPrice: price,
+      type: currentTrade.type,
+      pnl,
+      pnlPercent,
+    });
+
+    equity += pnl;
+    if (pnl > 0) {
+      wins++;
+    } else {
+      losses++;
+    }
+
+    currentTrade = null;
+  };
   
   for (let i = 0; i < sarData.length; i++) {
     const currSar = sarData[i];
@@ -43,78 +90,33 @@ export const calculateStrategyPNL = (
       // Reversal happened. Close current, Open new at OPEN price.
       const price = kline.open;
 
-      // Close existing trade
+      // Close existing trade at reversal open price
       if (currentTrade) {
-        const exitPrice = price;
-        const pnl = currentTrade.type === 'LONG' 
-          ? (exitPrice - currentTrade.entryPrice!) / currentTrade.entryPrice! * initialBalance
-          : (currentTrade.entryPrice! - exitPrice) / currentTrade.entryPrice! * initialBalance;
-        
-        const pnlPercent = (pnl / initialBalance) * 100;
-
-        trades.push({
-          entryTime: currentTrade.entryTime!,
-          exitTime: kline.time,
-          entryPrice: currentTrade.entryPrice!,
-          exitPrice: exitPrice,
-          type: currentTrade.type as 'LONG' | 'SHORT',
-          pnl: pnl,
-          pnlPercent: pnlPercent
-        });
-
-        currentBalance += pnl;
-        if (pnl > 0) wins++; else losses++;
+        closeTrade(price, kline.time);
       }
 
-      // Open new trade
-      currentTrade = {
-        entryTime: kline.time,
-        entryPrice: price,
-        type: currSar.isLong ? 'LONG' : 'SHORT'
-      };
+      // Open new trade using updated equity
+      openTrade(price, kline.time, currSar.isLong);
     } else if (!currentTrade && i === 0) {
       // First candle, enter market immediately based on initial state
-      currentTrade = {
-        entryTime: kline.time,
-        entryPrice: kline.open,
-        type: currSar.isLong ? 'LONG' : 'SHORT'
-      };
+      openTrade(kline.open, kline.time, currSar.isLong);
     }
 
     // Calculate Floating PNL (Mark-to-Market) at Close of candle
-    let floatingPnl = 0;
-    if (currentTrade && currentTrade.entryPrice) {
-       floatingPnl = currentTrade.type === 'LONG'
-        ? (kline.close - currentTrade.entryPrice) / currentTrade.entryPrice * initialBalance
-        : (currentTrade.entryPrice - kline.close) / currentTrade.entryPrice * initialBalance;
-    }
+    const floatingPnl = currentTrade ? calculatePnl(kline.close, currentTrade) : 0;
 
     pnlHistory.push({
       time: kline.time,
-      value: currentBalance + floatingPnl
+      value: equity + floatingPnl
     });
   }
 
   // Close open trade at the last available price for final stats (optional, but good for summary)
-  let finalBalance = currentBalance;
-  if (currentTrade && klines.length > 0) {
-    const lastKline = klines[klines.length - 1];
-    
-    // Only close if we haven't already closed it in the loop (unlikely if we iterate to end)
-    // The loop iterates sarData. If sarData goes to end, we just have an open trade.
-    
-    const exitPrice = lastKline.close;
-    // Recalculate PNL for the open trade to add to total stats (realized + unrealized)
-     const pnl = currentTrade.type === 'LONG'
-        ? (exitPrice - currentTrade.entryPrice!) / currentTrade.entryPrice! * initialBalance
-        : (currentTrade.entryPrice! - exitPrice) / currentTrade.entryPrice! * initialBalance;
-    
-    // We don't push to 'trades' array as it's not technically closed by signal, 
-    // but we include it in totalPnl for display.
-    finalBalance += pnl;
-  }
+  const lastKline = klines[klines.length - 1];
+  const unrealizedPnl = currentTrade && lastKline ? calculatePnl(lastKline.close, currentTrade) : 0;
+  const finalEquity = equity + unrealizedPnl;
 
-  const totalPnl = finalBalance - initialBalance;
+  const totalPnl = finalEquity - initialBalance;
   const totalTrades = wins + losses; // Only closed trades count for winrate
   const winRate = totalTrades > 0 ? (wins / totalTrades) * 100 : 0;
   const totalPnlPercent = (totalPnl / initialBalance) * 100;

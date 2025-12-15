@@ -61,7 +61,9 @@ function App() {
 
   const strategyStats = useMemo(() => {
     return calculateStrategyPNL(klines, sarData);
-  }, [klines, sarData]);
+    // Depend on sarParams as well to force recompute when inputs change,
+    // even if sarData reference happens to stay identical.
+  }, [klines, sarData, sarParams]);
 
   const adxData = useMemo(() => {
     if (!toggles.showAdx) return [];

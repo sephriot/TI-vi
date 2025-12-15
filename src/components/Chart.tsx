@@ -161,7 +161,7 @@ export const Chart: React.FC<ChartProps> = ({
 
     // Update Candles
     const candleData = klines.map(k => ({
-      time: k.time / 1000 as UTCTimestamp,
+      time: k.time as UTCTimestamp,
       open: k.open,
       high: k.high,
       low: k.low,
@@ -172,7 +172,7 @@ export const Chart: React.FC<ChartProps> = ({
     // Update SAR
     if (toggles.showSar && sarSeriesRef.current) {
       const sarLineData = sarData.map(s => ({
-        time: s.time / 1000 as UTCTimestamp,
+        time: s.time as UTCTimestamp,
         value: s.value,
       }));
       sarSeriesRef.current.setData(sarLineData);
@@ -183,7 +183,7 @@ export const Chart: React.FC<ChartProps> = ({
     // Update EMA
     if (toggles.showEma && emaData.length > 0) {
       const lineData = emaData.map(d => ({
-        time: d.time / 1000 as UTCTimestamp,
+        time: d.time as UTCTimestamp,
         value: d.value,
       }));
       emaSeriesRef.current.setData(lineData);
@@ -194,7 +194,7 @@ export const Chart: React.FC<ChartProps> = ({
     // Update ADX
     if (toggles.showAdx && adxData.length > 0) {
       const lineData = adxData.map(d => ({
-        time: d.time / 1000 as UTCTimestamp,
+        time: d.time as UTCTimestamp,
         value: d.adx, // Using ADX value
       }));
       adxSeriesRef.current.setData(lineData);
@@ -213,7 +213,7 @@ export const Chart: React.FC<ChartProps> = ({
     // Update ATR
     if (toggles.showAtr && atrData.length > 0) {
       const lineData = atrData.map(d => ({
-        time: d.time / 1000 as UTCTimestamp,
+        time: d.time as UTCTimestamp,
         value: d.atr,
       }));
       atrSeriesRef.current.setData(lineData);
@@ -243,7 +243,7 @@ export const Chart: React.FC<ChartProps> = ({
     // Update PNL
     if (toggles.showPnl && pnlData && pnlData.length > 0) {
         const areaData = pnlData.map(d => ({
-            time: d.time / 1000 as UTCTimestamp,
+            time: d.time as UTCTimestamp,
             value: d.value
         }));
         pnlSeriesRef.current.setData(areaData);

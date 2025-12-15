@@ -81,9 +81,10 @@ export const fetchKlines = async (symbol: string, interval: string = 'D'): Promi
     // Let's filter to be precise to "Last Year" to avoid infinite loading if loop logic was loose.
     // However, "Last Year" usually implies "at least last year". 
     // Let's just sort and return all fetched.
+    const filtered = allKlines.filter(k => k.time * 1000 >= cutoffTime);
 
     // Sort by time ascending (Oldest -> Newest)
-    return allKlines.sort((a, b) => a.time - b.time);
+    return filtered.sort((a, b) => a.time - b.time);
 
   } catch (error) {
     console.error('Error fetching klines:', error);
